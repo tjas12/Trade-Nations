@@ -11,6 +11,7 @@ const Palette := preload("res://scripts/ui/town_style.gd")
 const Activity := preload("res://scripts/ui/town_activity.gd")
 
 var town_board: Panel
+var progression_ui: Node
 var _skin: Theme
 var _toolbar: HBoxContainer
 
@@ -91,7 +92,7 @@ func _ready() -> void:
 	world_container.add_child(_decor_layer)
 	_restore_walkers()
 	_add_town_controls()
-	var progression_ui = load("res://scripts/ui/progression_panel.gd").new()
+	progression_ui = load("res://scripts/ui/progression_panel.gd").new()
 	progression_ui.name = "ProgressionPanel"
 	progression_ui.game = self
 	add_child(progression_ui)
@@ -120,8 +121,7 @@ func _style_control(node: Node) -> void:
 func _drawer_changed(control: Control) -> void:
 	if control.visible:
 		town_board.hide()
-		var levels = get_node("ProgressionPanel")
-		if is_instance_valid(levels.roadmap): levels.roadmap.hide()
+		if is_instance_valid(progression_ui.roadmap): progression_ui.roadmap.hide()
 
 func _arrange_actions() -> void:
 	_toolbar = $UILayer/TownActions
@@ -320,11 +320,19 @@ func _input(event: InputEvent) -> void:
 		_center_town()
 		get_viewport().set_input_as_handled()
 
+func drawer_open() -> bool:
+	return town_board.visible or build_menu.visible or building_popup.visible or _town_panels.visible or (is_instance_valid(progression_ui.roadmap) and progression_ui.roadmap.visible)
+
 func _process(delta: float) -> void:
-	if is_instance_valid(_town_panels):
-		tutorial_popup.visible = not build_menu.visible and not _town_panels.visible and not town_board.visible and (not touch_mode or (mobile_ui.goals_open and mobile_ui._goal_summary != null and mobile_ui._goal_summary.visible))
-		town_board.launch.visible = not _layout_bar.visible and not _brush_bar.visible and not _town_panels.visible and not build_menu.visible and not building_popup.visible
-	if town_board.visible or build_menu.visible or building_popup.visible or (is_instance_valid(_town_panels) and _town_panels.visible):
+	var drawer := drawer_open()
+	var free_map := not drawer and not _layout_bar.visible and not _brush_bar.visible
+	progression_ui.show_pending_reward(free_map)
+	var celebrating: bool = is_instance_valid(progression_ui.notice) and progression_ui.notice.visible
+	town_board.launch.visible = free_map
+	$UILayer/ToggleBuildMenuButton.visible = free_map
+	tutorial_popup.visible = free_map and not celebrating and (not touch_mode or mobile_ui.goals_open)
+	if not touch_mode: _feedback.visible = not drawer and not celebrating
+	if drawer:
 		_camera_keys.clear()
 		return
 	var direction := Vector2(
@@ -333,10 +341,10 @@ func _process(delta: float) -> void:
 	if direction != Vector2.ZERO:
 		_pan_camera(-direction.normalized() * 480.0 * delta)
 
-func _collect_resources(only: BuildingInstance = null) -> void:
+func _collect_resources(only: BuildingInstance = null) -> String:
 	var sites: Array = SaveManager.current_save.town_layouts.Vanilla.starting_objects
 	if only:
-		if not sites.has(only): return
+		if not sites.has(only): return ""
 		sites = [only]
 	var totals := {}
 	var tax := 0.0
@@ -354,11 +362,9 @@ func _collect_resources(only: BuildingInstance = null) -> void:
 			waiting = waiting or moved < amount
 			if moved <= 0: continue
 			site.stored_resources[id] -= moved
+			EconomyManager.resume_after_pickup(site)
 			totals[id] = totals.get(id, 0.0) + moved
 			EventBus.building_storage_changed.emit(site.instance_id, id, site.stored_resources[id])
-		# Gathering can pause on a full local stack. Leave unrelated haulers alone.
-		if not site.assigned_worker_ids.is_empty() and not EconomyManager._active_producers.has(site.instance_id):
-			EconomyManager._start_production(site)
 	var items := PackedStringArray()
 	if tax > 0:
 		items.append("+%s Gold in tax" % Activity.quantity(tax))
@@ -366,7 +372,9 @@ func _collect_resources(only: BuildingInstance = null) -> void:
 	for id in totals:
 		items.append("+%s %s" % [Activity.quantity(totals[id]), Activity.resource_name(id)])
 	if waiting: items.append("Storage full · Sell at Market")
-	EventBus.town_notice.emit("   ·   ".join(items) if not items.is_empty() else "Nothing ready to collect yet.")
+	var receipt := "   ·   ".join(items) if not items.is_empty() else "Nothing ready to collect yet."
+	EventBus.town_notice.emit(receipt)
+	return receipt
 
 func _save_town() -> void:
 	var msg = TransientMessageScene.instantiate()

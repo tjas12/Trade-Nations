@@ -68,6 +68,12 @@ static func make_theme() -> Theme:
 		result.set_stylebox("tab_selected", kind, button_style(Color("3c6f64"), HONEY, false))
 		result.set_stylebox("tab_unselected", kind, button_style(Color("1a4041"), Color("39625b"), false))
 		result.set_stylebox("tab_hovered", kind, button_style(Color("345e59"), MINT, false))
+		# TabContainer measures its content inset from the style, not the bar's minimum size.
+		for state in ["tab_selected", "tab_unselected", "tab_hovered"]:
+			var style := result.get_stylebox(state, kind)
+			if kind == "TabContainer":
+				style.content_margin_top = 14
+				style.content_margin_bottom = 14
 		result.set_stylebox("panel", kind, StyleBoxEmpty.new())
 		result.set_color("font_selected_color", kind, HONEY)
 		result.set_color("font_unselected_color", kind, MUTED)

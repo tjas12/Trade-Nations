@@ -106,11 +106,12 @@ func _process_haulers(delta: float) -> void:
 						var world_pos = TownGridGeometry.cell_to_world(Vector2(instance.x, instance.y)) + Vector2(0, -30)
 						EventBus.spawn_floating_text.emit("+%d %s" % [whole_units, res_name], world_pos, color)
 				
-				# If storage was full and is now not, resume production
-				var was_paused = not _active_producers.has(instance.instance_id)
-				if was_paused and instance.assigned_worker_ids.size() > 0:
-					_start_production(instance)
+				if amount_hauled > 0: resume_after_pickup(instance)
 
+# Manual collection and hauling both free space in a previously full stack.
+func resume_after_pickup(instance: BuildingInstance) -> void:
+	if not instance.assigned_worker_ids.is_empty() and not _active_producers.has(instance.instance_id):
+		_start_production(instance)
 
 func _on_worker_assigned(villager: Villager, building_instance: BuildingInstance) -> void:
 	_start_production(building_instance)

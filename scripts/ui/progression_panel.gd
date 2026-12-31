@@ -76,7 +76,10 @@ func _contents(panel: Panel) -> VBoxContainer:
 	close.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	close.position = Vector2(-192, -50)
 	close.size = Vector2(180, 44)
-	close.pressed.connect(panel.hide)
+	close.pressed.connect(func():
+		if panel == notice: notice_levels.clear()
+		panel.hide()
+	)
 	panel.add_child(close)
 	return contents
 
@@ -119,10 +122,12 @@ func _celebrate(levels: Array) -> void:
 	for level in notice_levels:
 		for definition in ProgressionManager.entries_at(level): _item(definition, contents)
 		for entry in ProgressionManager.recipes_at(level): _item(DataManager.get_building_definition(int(entry.building)), contents, "New recipe: " + entry.name)
-	notice.visibility_changed.connect(func():
-		if not notice.visible: notice_levels.clear()
-	)
+	show_pending_reward(not game.drawer_open() and not game._layout_bar.visible and not game._brush_bar.visible)
 	_layout()
+
+# A timed job can finish in a drawer. Show its reward on return to the map.
+func show_pending_reward(map_clear: bool) -> void:
+	if is_instance_valid(notice): notice.visible = map_clear and not notice_levels.is_empty()
 
 func _layout() -> void:
 	var bounds := _bounds()
@@ -131,5 +136,7 @@ func _layout() -> void:
 		roadmap.position = bounds.position + Vector2(maxf(0, bounds.size.x - 560), top)
 		roadmap.size = Vector2(minf(bounds.size.x, 560), bounds.size.y - top)
 	if is_instance_valid(notice):
-		notice.position = bounds.position + Vector2(0, maxf(125, bounds.size.y - 244))
-		notice.size = Vector2(minf(310, bounds.size.x * 0.44), minf(190, bounds.size.y - 132))
+		var top: float = game.mobile_ui._header_height + 4 if game.touch_mode else 84
+		var h := minf(190, bounds.size.y - top - 54)
+		notice.position = bounds.position + Vector2(0, bounds.size.y - h - 54)
+		notice.size = Vector2(minf(310, bounds.size.x * 0.44), h)

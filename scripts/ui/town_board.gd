@@ -14,6 +14,8 @@ var list: VBoxContainer
 var rows := {}
 var _inventory := false
 var _elapsed := 0.0
+var _receipt := ""
+var _receipt_until := 0
 
 func _ready() -> void:
 	hide()
@@ -101,6 +103,7 @@ func toggle() -> void:
 
 func _tab(inventory: bool) -> void:
 	_inventory = inventory
+	_receipt_until = 0
 	work.theme_type_variation = "" if inventory else "SunButton"
 	stores.theme_type_variation = "SunButton" if inventory else ""
 	_clear()
@@ -178,6 +181,7 @@ func refresh() -> void:
 	if rows.is_empty(): tasks.sort_custom(func(a, b): return a[1].priority < b[1].priority)
 	summary.text = "%d free  /  %d villagers    ·    Tap a name to locate" % [idle, WorkerManager.total_population()]
 	if tasks.is_empty(): summary.text = "Build a workplace to give villagers a job."
+	if Time.get_ticks_msec() < _receipt_until: summary.text = _receipt
 	for pair in tasks:
 		var site: BuildingInstance = pair[0]
 		var task: Dictionary = pair[1]
@@ -223,7 +227,9 @@ func _act(id: Variant) -> void:
 		refresh()
 		return
 	match task.action:
-		"Collect": game._collect_resources(site)
+		"Collect":
+			_receipt = game._collect_resources(site)
+			_receipt_until = Time.get_ticks_msec() + 2500
 		"Worker": WorkerManager.assign_worker(site)
 		"Hauler": WorkerManager.assign_hauler(site)
 		"Market":
