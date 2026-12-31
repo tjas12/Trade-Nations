@@ -61,6 +61,8 @@ jobs:
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: web-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          # Only the selected logs and test screenshots live under the hidden .validation directory.
+          include-hidden-files: true
           path: |
             .validation/*.log
             .validation/web-*.png

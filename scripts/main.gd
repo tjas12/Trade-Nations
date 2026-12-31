@@ -391,12 +391,23 @@ func _sync_walkers() -> void:
 	var shown: Dictionary = {}
 	for child in world_container.get_children():
 		if child is VillagerWalker and not child.is_queued_for_deletion():
-			shown[child.villager_id] = true
+			shown[child.villager_id] = child
+	var groups := {}
 	for citizen in SaveManager.current_save.villagers:
 		if not shown.has(citizen.villager_id):
 			var walker := VillagerWalker.new()
 			walker.configure(citizen.villager_id, citizen.villager_name, citizen.role, Vector2.ZERO, Vector2.ZERO)
 			world_container.add_child(walker)
+			shown[citizen.villager_id] = walker
+		var destination: String = citizen.assigned_building_instance_id
+		if destination.is_empty(): destination = citizen.home_instance_id
+		if not groups.has(destination): groups[destination] = []
+		groups[destination].append(shown[citizen.villager_id])
+	# Separate the artwork of people sharing an entrance, keeping simulation cells intact.
+	for group in groups.values():
+		for i in range(group.size()):
+			var columns := mini(3, group.size() - (i / 3) * 3)
+			group[i].standing_offset = Vector2((i % 3 - (columns - 1) / 2.0) * 16, (i / 3) * 9)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if (event is InputEventMouseButton or event is InputEventMouseMotion) and event.device == InputEvent.DEVICE_ID_EMULATION:

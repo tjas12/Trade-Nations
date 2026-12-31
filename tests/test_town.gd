@@ -5,6 +5,15 @@ const Activity := preload("res://scripts/ui/town_activity.gd")
 func settle() -> void:
 	for i in range(4): await get_tree().process_frame
 
+# The scenario starts on an isolated profile. Images never use a player's save.
+func snapshot(label: String) -> void:
+	if DisplayServer.get_name() == "headless": return
+	await RenderingServer.frame_post_draw
+	var directory := ProjectSettings.globalize_path("res://.validation/")
+	DirAccess.make_dir_recursive_absolute(directory)
+	var result := get_viewport().get_texture().get_image().save_png(directory.path_join("web-town-" + label + ".png"))
+	check(result == OK, "Captured " + label)
+
 func run() -> void:
 	Autosave.set_process(false)
 	EconomyManager.set_process(false)
@@ -19,12 +28,14 @@ func run() -> void:
 	game.mobile_ui.refresh()
 	game._center_town()
 	await settle()
+	await snapshot("map")
 	var board = game.town_board
 	var camp: BuildingInstance = save.town_layouts.Vanilla.starting_objects[1]
 	var key := camp.instance_id
 	var market = game._town_panels
 	await press(board.launch)
 	check(board.visible and board.rows.has(key), "Town opens with real work sites")
+	await snapshot("work")
 	check(board.rows[key].button.text == "+ Worker", "Vacancy has a staffing action")
 	await press(board.rows[key].button)
 	check(camp.assigned_worker_ids.size() == 1 and WorkerManager.idle_villagers().size() == 1, "Only one villager is assigned")
@@ -60,6 +71,7 @@ func run() -> void:
 	var order: Dictionary = market._offers[10]
 	var gold := InventoryManager.amount(1)
 	await press(order.limit)
+	await snapshot("sale")
 	check(order.quantity.value == 100 and InventoryManager.amount(1) == gold, "Max only quotes the permitted batch")
 	var price := int(order.price)
 	check(order.sell.text.contains(str(price * 100)), "Quote shows the exact payout")
@@ -104,6 +116,12 @@ func run() -> void:
 		check(safe.encloses(market.get_global_rect()) and market.scroll.size.y >= 72, "Market fits %s" % dimensions)
 		check(order.label.size.x >= 120 and market.close.get_global_rect().end.y <= market.scroll.global_position.y, "Stock and Close stay visible at %s" % dimensions)
 		market.hide()
+		game._on_toggle_build_menu_pressed()
+		await settle()
+		var starter: Button = game.build_menu._cards[10012].button
+		check(safe.encloses(game.build_menu.get_global_rect()) and safe.encloses(starter.get_global_rect()), "First building card is inside %s" % dimensions)
+		if dimensions.x == 740: await snapshot("catalog")
+		game.build_menu.hide()
 		board.toggle()
 		await settle()
 	board.hide()

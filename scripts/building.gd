@@ -70,7 +70,7 @@ func _update_badge() -> void:
 		border = Palette.CORAL if goods.full else Palette.HONEY
 	elif building_instance.assigned_worker_ids.is_empty() and EconomyManager.recipe_for(building_instance):
 		icon = "Town"
-		text = "+1"
+		text = "Job"
 		border = Palette.MINT
 	var key := icon + text
 	if _badge_key == key: return
