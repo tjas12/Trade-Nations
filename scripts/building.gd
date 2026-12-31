@@ -2,7 +2,14 @@
 extends Node2D
 
 var building_instance: BuildingInstance
-var _harvest_bubble: Panel = null
+const Palette := preload("res://scripts/ui/town_style.gd")
+const Activity := preload("res://scripts/ui/town_activity.gd")
+var _harvest_bubble: PanelContainer
+var _symbol: TextureRect
+var _amount: Label
+var _badge_time := 0.0
+var _badge_key := ""
+var _badge_base := Vector2.ZERO
 var _footprint := PackedVector2Array()
 var _source_image: Image
 var ground_anchor := Vector2.ZERO
@@ -20,62 +27,82 @@ func _ready() -> void:
 	_create_harvest_bubble()
 
 func _create_harvest_bubble() -> void:
-	_harvest_bubble = Panel.new()
+	_harvest_bubble = PanelContainer.new()
 	_harvest_bubble.name = "HarvestBubble"
 	_harvest_bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_harvest_bubble.custom_minimum_size = Vector2(40, 40)
-	
-	var sb = StyleBoxFlat.new()
-	sb.bg_color = Color(1.0, 0.84, 0.0, 0.95) # Gold
-	sb.corner_radius_top_left = 20
-	sb.corner_radius_top_right = 20
-	sb.corner_radius_bottom_left = 20
-	sb.corner_radius_bottom_right = 20
-	sb.shadow_color = Color(0, 0, 0, 0.3)
-	sb.shadow_size = 4
-	_harvest_bubble.add_theme_stylebox_override("panel", sb)
-	
-	var label = Label.new()
-	label.text = "!"
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.add_theme_color_override("font_color", Color.BLACK)
-	label.add_theme_color_override("font_outline_color", Color.WHITE)
-	label.add_theme_constant_override("outline_size", 3)
-	label.add_theme_font_size_override("font_size", 22)
-	label.set_anchors_preset(Control.PRESET_FULL_RECT)
-	label.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	label.grow_vertical = Control.GROW_DIRECTION_BOTH
-	
-	_harvest_bubble.add_child(label)
+	_harvest_bubble.z_as_relative = false
+	_harvest_bubble.z_index = 4010
 	add_child(_harvest_bubble)
-	_harvest_bubble.visible = false
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 3)
+	_harvest_bubble.add_child(row)
+	_symbol = TextureRect.new()
+	_symbol.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_symbol.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_symbol.custom_minimum_size = Vector2(20, 20)
+	_symbol.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(_symbol)
+	_amount = Palette.label("", 13)
+	row.add_child(_amount)
+	_harvest_bubble.hide()
+
+func badge_hit(point: Vector2) -> bool:
+	if not _harvest_bubble.visible or editing_original: return false
+	var target := _harvest_bubble.get_global_rect()
+	# Keep the tap area usable at normal zoom without swallowing nearby buildings.
+	return target.grow_individual(3, 6, 3, 6).has_point(point)
+
+func _update_badge() -> void:
+	var icon := ""
+	var text := ""
+	var border := Palette.HONEY
+	var goods := Activity.pickup(building_instance)
+	if not building_instance.construction_complete or building_instance.pending_upgrade_id >= 0:
+		var upgrade := building_instance.pending_upgrade_id >= 0
+		var target = DataManager.get_building_definition(building_instance.pending_upgrade_id if upgrade else building_instance.def_id)
+		var elapsed := building_instance.upgrade_elapsed if upgrade else building_instance.construction_elapsed
+		icon = "Time"
+		text = "%ds" % maxi(1, ceili(target.build_time_seconds - elapsed))
+	elif not goods.is_empty():
+		icon = Activity.resource_name(goods.id)
+		text = "Full" if goods.full else "+" + Activity.quantity(goods.amount)
+		border = Palette.CORAL if goods.full else Palette.HONEY
+	elif building_instance.assigned_worker_ids.is_empty() and EconomyManager.recipe_for(building_instance):
+		icon = "Town"
+		text = "+1"
+		border = Palette.MINT
+	var key := icon + text
+	if _badge_key == key: return
+	_badge_key = key
+	_harvest_bubble.visible = not icon.is_empty()
+	if icon.is_empty(): return
+	_symbol.texture = Palette.icon(icon)
+	_amount.text = text
+	_amount.add_theme_color_override("font_color", border)
+	var style := Palette.box(Palette.INK, border, 13, true)
+	style.content_margin_left = 6
+	style.content_margin_right = 7
+	style.content_margin_top = 3
+	style.content_margin_bottom = 3
+	_harvest_bubble.add_theme_stylebox_override("panel", style)
+	_harvest_bubble.reset_size()
 
 func _process(delta: float) -> void:
-	if not building_instance:
-		return
-		
-	if building_instance.instance_id.is_empty():
+	if not building_instance or building_instance.instance_id.is_empty(): return
+	modulate.a = 0.25 if editing_original else (1.0 if building_instance.construction_complete else 0.65)
+	if editing_original:
 		_harvest_bubble.hide()
+		_badge_key = ""
+		_badge_time = 0
 		return
-	if not building_instance.instance_id.is_empty():
-		modulate.a = 0.25 if editing_original else (1.0 if building_instance.construction_complete else 0.55)
-	# Check if building has any stored resources to display the harvest bubble
-	var has_stored = false
-	for res_id in building_instance.stored_resources.keys():
-		if building_instance.stored_resources[res_id] >= 1.0:
-			has_stored = true
-			break
-			
-	if has_stored and building_instance.construction_complete:
-		_harvest_bubble.visible = true
-		var target_pos = sprite_2d.position - Vector2(20, sprite_2d.texture.get_height() * sprite_2d.scale.y * 0.5 + 44) if sprite_2d.texture else Vector2(-20, -44)
-		# Gentle bouncing animation
-		target_pos.y += sin(Time.get_ticks_msec() / 150.0) * 6.0
-		_harvest_bubble.position = target_pos
-	else:
-		_harvest_bubble.visible = false
+	_badge_time -= delta
+	if _badge_time <= 0:
+		_badge_time = 0.3
+		_update_badge()
+	if _harvest_bubble.visible:
+		var lift := sin(Time.get_ticks_msec() * 0.003 + position.x) * 1.5
+		_harvest_bubble.position = _badge_base + Vector2(-_harvest_bubble.size.x * 0.5, lift - _harvest_bubble.size.y)
 
 func set_building(instance: BuildingInstance):
 	# Resolve child nodes on-demand in case set_building is called before add_child
@@ -151,6 +178,11 @@ func set_building(instance: BuildingInstance):
 	else:
 		sprite_2d.visible = false
 		color_rect.color.a = 1.0
+	_badge_base = center - Vector2(0, 46)
+	if sprite_2d.visible and sprite_2d.texture:
+		var bounds := BuildingVisuals.visible_bounds(sprite_2d.texture)
+		_badge_base = ground_anchor - Vector2(0, bounds.size.y * sprite_2d.scale.y + 7)
+	_badge_time = 0
 	if instance.def_id in [25, 26]:
 		if not is_instance_valid(_storage_piles):
 			_storage_piles = load("res://scripts/rendering/storage_piles.gd").new()

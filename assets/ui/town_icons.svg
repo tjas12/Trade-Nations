@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="24" viewBox="0 0 480 24">
+<g stroke="#372e2a" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+ <!-- Build -->
+ <g fill="#f7e1a3"><path d="m3 19 11-12 3 3L6 22z" fill="#a3532d"/><path d="m9 5 4-3 9 9-4 4-3-3 1-1-5-4-4 2z"/><path d="m16 6 4 4" stroke="white"/></g>
+ <!-- Crew -->
+ <g transform="translate(24)"><path d="M12 20v-4a5 5 0 0 1 10 0v4z" fill="#b2dcd9"/><circle cx="17" cy="8" r="3.4" fill="#f3bb79"/><path d="M1 21v-4a7.5 7.5 0 0 1 15 0v4z" fill="#54bfb0"/><circle cx="8.5" cy="8" r="5" fill="#ffce8d"/><path d="M2 8h13l-2-4L8 2 4 4z" fill="#ed9547"/><path d="m6 14 2 4 2-4" fill="#fff5cf"/></g>
+ <!-- Collect -->
+ <g transform="translate(48)"><path d="M2 10h20l-2 11H4z" fill="#c98545"/><path d="M2 11h20v3H2z" fill="#f8d383"/><path d="M7 18h10M9 15v5m6-5v5" stroke="#754729"/><path d="M9 1h6v5h4l-7 7-7-7h4z" fill="#fff3c5"/></g>
+ <!-- Market -->
+ <g transform="translate(72)"><path d="M4 9h16v12H4z" fill="#f4c77f"/><path d="M7 13h5v8H7zm8 0h3v4h-3z" fill="#245150"/><path d="m1 9 3-6h16l3 6q-2 5-6 1-2 4-5 0-3 4-5 0-4 4-6-1z" fill="#e2764f"/><path d="M8 4 6 9q3 3 5 0V4zm5 0v5q2 3 5 0l-2-5z" fill="#fff0b8" stroke="none"/></g>
+ <!-- Landscape -->
+ <g transform="translate(96)"><path d="M3 20 10 6l6 10 3-6 4 10z" fill="#82b981"/><circle cx="17.5" cy="5" r="3" fill="#ffd974"/><path d="M7 21v-9" stroke="#c38a53" stroke-width="3"/><path d="M6 3 1 12h2l-2 5h11l-3-5h2z" fill="#60ac89"/></g>
+ <!-- Level -->
+ <path transform="translate(120)" d="m12 1 3.3 7 7.5.9-5.5 5.2 1.5 7.5L12 18l-6.8 3.6 1.5-7.5-5.5-5.2L9 8z" fill="#ffce63"/><path d="m132 5 1.6 5-3.8 1z" stroke="none" fill="#fff5b2"/>
+ <!-- Coins -->
+ <g transform="translate(144)"><circle cx="12" cy="13" r="10" fill="#c67c30"/><circle cx="12" cy="11" r="9.5" fill="#ffd35e"/><circle cx="12" cy="11" r="6.5" stroke="#c5862e" fill="#ffbc36"/><path d="M5 8q2-4 6-4m1 3 3 4-3 4-3-4z" fill="#fff2a8" stroke="#fff2a8"/></g>
+ <!-- Timber -->
+ <g transform="translate(168)" fill="#ad5d33"><path d="m3 10 12-6 7 10-12 7-7-2z"/><path d="m2 13 12-6q3-1 5 1l3 3-12 6" fill="#c08348"/><path d="m4 8 11-6q5-1 5 6L8 14z" fill="#b96b35"/><g fill="#f2c27b"><circle cx="5" cy="16" r="4"/><circle cx="12" cy="18" r="4"/><circle cx="7" cy="11" r="4"/></g><path d="M6 11h1m4 7h1m-8-2h1" stroke="#ae6239"/></g>
+ <!-- Wheat -->
+ <g transform="translate(192)" fill="#ffd576" stroke="#8d592d"><path d="M4 22 17 7" stroke="#ffce62" stroke-width="2"/><path d="M8 18Q1 16 4 9q5 3 4 9zm4-5q-7-3-4-9 5 3 4 9zm-3 5q3-5 10-3-4 6-10 3zm4-5q3-6 10-4-4 6-10 4zm2-5q-2-6 6-7-1 7-6 7z"/></g>
+ <!-- Cookie -->
+ <g transform="translate(216)"><circle cx="12" cy="12" r="10" fill="#e99848"/><path d="M5 10a7 7 0 0 1 9-5" stroke="#ffd98b" stroke-width="2" fill="none"/><g stroke="none" fill="#77412c"><circle r="2" cx="13" cy="7"/><circle r="2" cx="8" cy="13"/><circle r="2" cx="15" cy="16"/><circle r="1" cx="18" cy="11"/><circle r="1" cx="10" cy="18"/></g></g>
+ <!-- Mineral -->
+ <g transform="translate(240)"><path d="M1 16 6 7l9-4 6 7 2 7-9 4-11-2z" fill="#8793a0"/><path d="m6 7 9-4 6 7-12 2z" fill="#d8e2df"/><path d="m9 12 5 9" fill="none"/></g>
+ <!-- Target -->
+ <g transform="translate(264)" stroke="#f6d28e" fill="none" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2" fill="#ffeaaa"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/></g>
+ <!-- Archive -->
+ <g transform="translate(288)" fill="#bf7444"><path d="M3 2h15l3 3v16H3z"/><path d="M7 2h9v7H7z" fill="#465d61"/><path d="M6 12h12v9H6z" fill="#ffe8aa"/><path d="M9 15h6m-6 3h6" stroke="#ad7844"/></g>
+ <!-- Time -->
+ <g transform="translate(312)"><circle cx="12" cy="12" r="10" fill="#f9db91"/><circle cx="12" cy="12" r="8" fill="#fff1c4"/><path d="M12 6v7l4 2" fill="none" stroke-width="2"/></g>
+ <!-- Goal -->
+ <g transform="translate(336)"><path d="M5 22V2" stroke="#f7ce7a" stroke-width="2.6"/><path d="M5 3q4-3 9 0 5 3 8 0l-2 6 2 5q-4 3-9 0-4-2-8 0z" fill="#ef7950"/><path d="m12 5 1 2 3 1-3 1-1 2-1-2-2-1 2-1z" stroke="none" fill="#fff1b3"/></g>
+ <!-- Warehouse -->
+ <g transform="translate(360)"><path d="M2 6h20v15H2z" fill="#c68a55"/><path d="M2 6 5 3h14l3 3zm0 0h20v3H2z" fill="#ffe2a3"/><path d="M4 10l16 9m-16 0 16-9" fill="none" stroke="#865033" stroke-width="2"/><rect x="10" y="7" width="4" height="5" rx="1" fill="#ffd664"/></g>
+ <!-- Lumber, cut stone, wool, cloth -->
+ <g transform="translate(384)"><path d="m2 14 12-7 8 4v5l-12 6-8-4z" fill="#b16a36"/><path d="m2 14 12-7 8 4-12 6z" fill="#f0b362"/><path d="m2 8 12-6 8 4v4l-12 6-8-4z" fill="#ba713b"/><path d="m2 8 12-6 8 4-12 6z" fill="#ffcf83"/></g>
+ <g transform="translate(408)"><path d="m2 8 12-5 8 4v10l-12 5-8-4z" fill="#97a9ac"/><path d="m2 8 12-5 8 4-12 5z" fill="#d4ded8"/><path d="M10 12v10M2 13l8 4 12-5" fill="none"/></g>
+ <g transform="translate(432)" fill="#fff5d2"><path d="M4 16Q-2 10 5 8q0-6 6-4 5-4 8 3 6 2 2 8 0 6-6 5-5 4-8-1-4 1-3-3z"/><path d="M8 12q1-5 6-2m-3 6q4 1 5-3" stroke="#c5b08d" fill="none"/></g>
+ <g transform="translate(456)"><path d="M4 3h15l-1 13q-1 4 3 5H6q-4-1-3-6z" fill="#ba95dc"/><path d="M4 3h14q5 1 2 6H4q-4-3 0-6z" fill="#e3c9f2"/><path d="M7 12h7m-8 3h4" stroke="#9e72bb"/></g>
+</g></svg>

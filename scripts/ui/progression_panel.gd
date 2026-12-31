@@ -23,12 +23,6 @@ func _bounds() -> Rect2:
 	return get_viewport().get_visible_rect().grow(-12)
 
 func _style(panel: Panel) -> void:
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("463b25")
-	style.border_color = Color("ba9b58")
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(10)
-	panel.add_theme_stylebox_override("panel", style)
 	game.get_node("UILayer").add_child(panel)
 
 func _label(text: String, parent: Node, font_size: int = 16) -> Label:
@@ -55,7 +49,7 @@ func _item(definition: BuildingDefinition, parent: Node, caption: String = "") -
 		sprite.position = (sprite.position - ground) * factor + Vector2(38, 60)
 		icon.add_child(sprite)
 	var unlocked := ProgressionManager.unlocked(definition)
-	var text := "%s %s · %s" % ["✓" if unlocked else "🔒", definition.display_name, definition.category]
+	var text := "%s %s · %s" % ["✓" if unlocked else "·", definition.display_name, definition.category]
 	if not caption.is_empty(): text = caption
 	elif unlocked:
 		var reason := HistoricalGameplay.build_reason(definition)
@@ -87,6 +81,10 @@ func _contents(panel: Panel) -> VBoxContainer:
 	return contents
 
 func open_roadmap() -> void:
+	game.town_board.hide()
+	game.build_menu.hide()
+	game.building_popup.hide()
+	game._town_panels.hide()
 	if is_instance_valid(roadmap): roadmap.free()
 	roadmap = Panel.new()
 	_style(roadmap)
@@ -102,12 +100,12 @@ func open_roadmap() -> void:
 	contents.add_child(bar)
 	for level in range(1, 51):
 		var data: Dictionary = ProgressionManager.registry.levels[level - 1]
-		_label("%s Level %d · %s" % ["✓" if level <= state.mayor_level else "🔒", level, "Reached" if level <= state.mayor_level else "Earn XP through building and production"], contents, 18)
+		_label("%s Level %d · %s" % ["✓" if level <= state.mayor_level else "·", level, "Reached" if level <= state.mayor_level else "Earn XP through building and production"], contents, 18)
 		_label(data.benefit, contents)
 		for definition in ProgressionManager.entries_at(level): _item(definition, contents)
 		for entry in ProgressionManager.recipes_at(level):
 			var definition = DataManager.get_building_definition(int(entry.building))
-			_item(definition, contents, "%s Recipe: %s · %s" % ["✓" if level <= state.mayor_level else "🔒", entry.name, definition.display_name])
+			_item(definition, contents, "%s Recipe: %s · %s" % ["✓" if level <= state.mayor_level else "·", entry.name, definition.display_name])
 	_layout()
 
 func _celebrate(levels: Array) -> void:

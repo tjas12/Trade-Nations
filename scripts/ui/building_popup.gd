@@ -28,12 +28,10 @@ var recipe_choice: OptionButton
 @onready var close_button: Button = $CloseButton
 
 func _ready() -> void:
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.12, 0.18, 0.11, 0.96)
-	style.set_corner_radius_all(7)
-	style.set_content_margin_all(10)
-	add_theme_stylebox_override("panel", style)
 	var header := HBoxContainer.new()
+	name_label.add_theme_color_override("font_color", Color("ffcf69"))
+	assign_worker_button.theme_type_variation = "SeaButton"
+	assign_hauler_button.theme_type_variation = "SeaButton"
 	header.position = Vector2(10, 8)
 	header.size = Vector2(266, 30)
 	add_child(header)
@@ -137,6 +135,8 @@ func _button(text: String, action: Callable) -> Button:
 
 func show_for_building(instance: BuildingInstance) -> void:
 	building_instance = instance
+	$ContentScroll.scroll_vertical = 0
+	workers_label.text = ""
 	if not instance: return
 	tabs.current_tab = 0
 	recipe_choice.clear()
@@ -180,7 +180,7 @@ func _update_display() -> void:
 	name_label.tooltip_text = definition.display_name
 	building_icon.hide()
 	storage_label.visible = overview and recipe != null
-	workers_label.visible = overview
+	workers_label.visible = overview and (recipe != null or definition.house_capacity > 0)
 	production_label.visible = overview
 	progress.visible = overview and (recipe != null or not building_instance.construction_complete)
 	staff_summary.visible = people
@@ -210,7 +210,7 @@ func _update_display() -> void:
 			inputs = ""
 			for resource in recipe.input_cost: inputs += "%d %s " % [recipe.input_cost[resource], DataManager.get_resource_definition(resource).display_name]
 		var reason := EconomyManager.pause_reason(building_instance)
-		production_label.text = "%s → %d %s / %ds\n%s" % [inputs, recipe.cycle_amount, output.display_name, recipe.cycle_seconds, reason if not reason.is_empty() else "%ds remaining" % ceili(recipe.cycle_seconds - building_instance.cycle_elapsed)]
+		production_label.text = "%s → %d %s / %ds\n%s" % [inputs, recipe.cycle_amount, output.display_name, recipe.cycle_seconds, reason if not reason.is_empty() else "%ds remaining" % preload("res://scripts/ui/town_activity.gd").remaining(building_instance, recipe)]
 		if building_instance.queued_recipe_id >= 0: production_label.text += "\nNext: " + DataManager.get_production_recipe(building_instance.queued_recipe_id).display_name
 		progress.max_value = maxf(1, recipe.cycle_seconds)
 		progress.value = building_instance.cycle_elapsed
