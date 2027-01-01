@@ -1,6 +1,9 @@
 # scripts/ui/resource_hud.gd
 extends Panel
 
+const Palette := preload("res://scripts/ui/town_style.gd")
+var _progress: ProgressBar
+
 @onready var gold_label: Label = $HBoxContainer/GoldLabel
 @onready var wood_label: Label = $HBoxContainer/WoodLabel
 @onready var wheat_label: Label = $HBoxContainer/WheatLabel
@@ -40,11 +43,47 @@ func _ready() -> void:
 		_resource_labels[id] = label
 		material_labels[id] = label
 	
+	add_theme_stylebox_override("panel", Palette.box(Color("142f32f5"), Color("668679"), 8, true))
+	$HBoxContainer.offset_left = 8
+	$HBoxContainer.offset_right = -8
+	$HBoxContainer.add_theme_constant_override("separation", 11)
+	for id in _resource_labels:
+		var definition = DataManager.get_resource_definition(id)
+		if definition: _token(_resource_labels[id], definition.display_name)
+	_token(population_label, "Town")
+	_token(level_label, "Levels")
+	gold_label.add_theme_color_override("font_color", Palette.HONEY)
+	level_label.add_theme_color_override("font_color", Palette.HONEY)
+	xp_label.add_theme_color_override("font_color", Palette.MINT)
+	_progress = ProgressBar.new()
+	_progress.show_percentage = false
+	_progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_progress.add_theme_stylebox_override("background", Palette.box(Color("305553"), Color("305553"), 1))
+	_progress.add_theme_stylebox_override("fill", Palette.box(Palette.HONEY, Palette.HONEY, 1))
+	xp_label.add_child(_progress)
+	_progress.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_progress.offset_top = -2
 	call_deferred("_initialize_display")
 	
 	EventBus.resource_changed.connect(_on_resource_changed)
 	EventBus.level_up.connect(_on_level_up)
 	EventBus.xp_changed.connect(_on_xp_changed)
+
+func _token(label: Label, key: String) -> void:
+	var inset := StyleBoxEmpty.new()
+	inset.content_margin_left = 21
+	label.add_theme_stylebox_override("normal", inset)
+	label.add_theme_font_size_override("font_size", 14)
+	var token := TextureRect.new()
+	token.texture = Palette.icon(key)
+	token.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	token.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	token.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	label.add_child(token)
+	token.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
+	token.offset_top = -9
+	token.offset_bottom = 9
+	token.offset_right = 18
 
 func _initialize_display() -> void:
 	_on_population_changed(WorkerManager.total_population(), WorkerManager.idle_villagers().size())
@@ -81,7 +120,9 @@ func _on_xp_changed(new_xp: float) -> void:
 	if SaveManager.current_save and SaveManager.current_save.player_state:
 		var current_level = SaveManager.current_save.player_state.mayor_level
 		var xp_for_next_level = ProgressionManager.XP_THRESHOLDS.get(current_level, INF)
-		xp_label.text = ("XP %d/%s" if compact else "XP: %d/%s") % [floor(new_xp), str(xp_for_next_level) if xp_for_next_level != INF else "---"]
+		xp_label.text = ("XP %d/%s" if compact else "XP: %d/%s") % [floor(new_xp), str(xp_for_next_level) if xp_for_next_level != INF else "MAX"]
+		_progress.max_value = xp_for_next_level if xp_for_next_level != INF else 1.0
+		_progress.value = new_xp if xp_for_next_level != INF else 1.0
 
 func _on_population_changed(total: int, idle: int) -> void:
 	population_label.text = ("Pop %d/%d · Jobs %d · Free %d" if compact else "People: %d/%d · Jobs: %d · Free: %d") % [total, WorkerManager.housing_capacity(), total - idle, idle]

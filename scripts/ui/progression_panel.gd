@@ -23,12 +23,6 @@ func _bounds() -> Rect2:
 	return get_viewport().get_visible_rect().grow(-12)
 
 func _style(panel: Panel) -> void:
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("463b25")
-	style.border_color = Color("ba9b58")
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(10)
-	panel.add_theme_stylebox_override("panel", style)
 	game.get_node("UILayer").add_child(panel)
 
 func _label(text: String, parent: Node, font_size: int = 16) -> Label:
@@ -55,7 +49,7 @@ func _item(definition: BuildingDefinition, parent: Node, caption: String = "") -
 		sprite.position = (sprite.position - ground) * factor + Vector2(38, 60)
 		icon.add_child(sprite)
 	var unlocked := ProgressionManager.unlocked(definition)
-	var text := "%s %s · %s" % ["✓" if unlocked else "🔒", definition.display_name, definition.category]
+	var text := "%s %s · %s" % ["✓" if unlocked else "·", definition.display_name, definition.category]
 	if not caption.is_empty(): text = caption
 	elif unlocked:
 		var reason := HistoricalGameplay.build_reason(definition)
@@ -82,11 +76,18 @@ func _contents(panel: Panel) -> VBoxContainer:
 	close.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	close.position = Vector2(-192, -50)
 	close.size = Vector2(180, 44)
-	close.pressed.connect(panel.hide)
+	close.pressed.connect(func():
+		if panel == notice: notice_levels.clear()
+		panel.hide()
+	)
 	panel.add_child(close)
 	return contents
 
 func open_roadmap() -> void:
+	game.town_board.hide()
+	game.build_menu.hide()
+	game.building_popup.hide()
+	game._town_panels.hide()
 	if is_instance_valid(roadmap): roadmap.free()
 	roadmap = Panel.new()
 	_style(roadmap)
@@ -102,12 +103,12 @@ func open_roadmap() -> void:
 	contents.add_child(bar)
 	for level in range(1, 51):
 		var data: Dictionary = ProgressionManager.registry.levels[level - 1]
-		_label("%s Level %d · %s" % ["✓" if level <= state.mayor_level else "🔒", level, "Reached" if level <= state.mayor_level else "Earn XP through building and production"], contents, 18)
+		_label("%s Level %d · %s" % ["✓" if level <= state.mayor_level else "·", level, "Reached" if level <= state.mayor_level else "Earn XP through building and production"], contents, 18)
 		_label(data.benefit, contents)
 		for definition in ProgressionManager.entries_at(level): _item(definition, contents)
 		for entry in ProgressionManager.recipes_at(level):
 			var definition = DataManager.get_building_definition(int(entry.building))
-			_item(definition, contents, "%s Recipe: %s · %s" % ["✓" if level <= state.mayor_level else "🔒", entry.name, definition.display_name])
+			_item(definition, contents, "%s Recipe: %s · %s" % ["✓" if level <= state.mayor_level else "·", entry.name, definition.display_name])
 	_layout()
 
 func _celebrate(levels: Array) -> void:
@@ -121,10 +122,12 @@ func _celebrate(levels: Array) -> void:
 	for level in notice_levels:
 		for definition in ProgressionManager.entries_at(level): _item(definition, contents)
 		for entry in ProgressionManager.recipes_at(level): _item(DataManager.get_building_definition(int(entry.building)), contents, "New recipe: " + entry.name)
-	notice.visibility_changed.connect(func():
-		if not notice.visible: notice_levels.clear()
-	)
+	show_pending_reward(not game.drawer_open() and not game._layout_bar.visible and not game._brush_bar.visible)
 	_layout()
+
+# A timed job can finish in a drawer. Show its reward on return to the map.
+func show_pending_reward(map_clear: bool) -> void:
+	if is_instance_valid(notice): notice.visible = map_clear and not notice_levels.is_empty()
 
 func _layout() -> void:
 	var bounds := _bounds()
@@ -133,5 +136,7 @@ func _layout() -> void:
 		roadmap.position = bounds.position + Vector2(maxf(0, bounds.size.x - 560), top)
 		roadmap.size = Vector2(minf(bounds.size.x, 560), bounds.size.y - top)
 	if is_instance_valid(notice):
-		notice.position = bounds.position + Vector2(0, maxf(125, bounds.size.y - 244))
-		notice.size = Vector2(minf(310, bounds.size.x * 0.44), minf(190, bounds.size.y - 132))
+		var top: float = game.mobile_ui._header_height + 4 if game.touch_mode else 84
+		var h := minf(190, bounds.size.y - top - 54)
+		notice.position = bounds.position + Vector2(0, bounds.size.y - h - 54)
+		notice.size = Vector2(minf(310, bounds.size.x * 0.44), h)

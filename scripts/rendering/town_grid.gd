@@ -12,7 +12,9 @@ func _ready() -> void:
 
 func _refresh() -> void:
 	if SaveManager.current_save:
-		_cells = SaveManager.current_save.player_state.active_land_size
+		var size: int = SaveManager.current_save.player_state.active_land_size
+		if size == _cells and _grass_mesh: return
+		_cells = size
 	_grass_mesh = null
 	queue_redraw()
 
@@ -30,17 +32,25 @@ func _draw() -> void:
 	var offset := TownGridGeometry.cell_to_world(Vector2(-10, -10))
 	for index in range(surround.size()):
 		surround[index] += offset
-	draw_colored_polygon(surround, Color(0.34, 0.50, 0.16))
+	draw_colored_polygon(surround, Color("527f43"))
 	var outline := TownGridGeometry.footprint_polygon(Vector2i(_cells, _cells))
 	var depth := Vector2(0, 8)
-	draw_colored_polygon(PackedVector2Array([outline[1], outline[2], outline[2] + depth, outline[1] + depth]), Color(0.29, 0.34, 0.17))
-	draw_colored_polygon(PackedVector2Array([outline[2], outline[3], outline[3] + depth, outline[2] + depth]), Color(0.22, 0.29, 0.14))
+	draw_colored_polygon(PackedVector2Array([outline[1], outline[2], outline[2] + depth, outline[1] + depth]), Color("795c3e"))
+	draw_colored_polygon(PackedVector2Array([outline[2], outline[3], outline[3] + depth, outline[2] + depth]), Color("574530"))
 	if _grass_mesh == null: _build_grass()
 	draw_mesh(_grass_mesh, null)
+	var perimeter := PackedVector2Array([outline[0], outline[1], outline[2], outline[3], outline[0]])
+	draw_polyline(perimeter, Color("d6df8280"), 2, true)
 	if grid_visible or placement_grid:
 		for cell in range(_cells + 1):
-			draw_line(TownGridGeometry.cell_to_world(Vector2(cell, 0)), TownGridGeometry.cell_to_world(Vector2(cell, _cells)), Color(0.75, 0.86, 0.62, 0.22))
-			draw_line(TownGridGeometry.cell_to_world(Vector2(0, cell)), TownGridGeometry.cell_to_world(Vector2(_cells, cell)), Color(0.75, 0.86, 0.62, 0.22))
+			draw_line(TownGridGeometry.cell_to_world(Vector2(cell, 0)), TownGridGeometry.cell_to_world(Vector2(cell, _cells)), Color(0.96, 1.0, 0.82, 0.37))
+			draw_line(TownGridGeometry.cell_to_world(Vector2(0, cell)), TownGridGeometry.cell_to_world(Vector2(_cells, cell)), Color(0.96, 1.0, 0.82, 0.37))
+
+func _meadow(x: int, y: int) -> Color:
+	# Sample the same color on shared vertices so tile boundaries disappear.
+	var light := 0.5 + (sin(x * 0.56 + y * 0.2) + cos(y * 0.65) + sin((x - y) * 0.31)) / 6.0
+	var noise := posmod((x * 73856093) ^ (y * 19349663), 101) / 100.0
+	return Color("73a64d").lerp(Color("a9c65b"), light * 0.88 + noise * 0.12)
 
 func _build_grass() -> void:
 	var vertices := PackedVector3Array()
@@ -50,24 +60,29 @@ func _build_grass() -> void:
 	for x in range(_cells):
 		for y in range(_cells):
 			var origin := TownGridGeometry.cell_to_world(Vector2(x, y))
-			var noise: float = posmod((x * 73856093) ^ (y * 19349663), 101) / 100.0
-			var meadow: float = 0.5 + (sin(x * 0.37) + cos(y * 0.29) + sin((x + y) * 0.19)) / 6.0
-			var shade := Color(0.34 + meadow * 0.028 + noise * 0.008, 0.51 + meadow * 0.045 + noise * 0.012, 0.16 + meadow * 0.018 + noise * 0.004)
+			var shade := _meadow(x, y)
 			var polygon := PackedVector2Array()
-			for corner in tile:
-				polygon.append(corner + origin)
+			for corner in tile: polygon.append(corner + origin)
 			_add_quad(vertices, colors, indices, polygon, shade)
+			colors[-3] = _meadow(x + 1, y)
+			colors[-2] = _meadow(x + 1, y + 1)
+			colors[-1] = _meadow(x, y + 1)
 			# Tiny meadow flecks share the existing cached surface; no extra draw calls.
 			for fleck in range(3):
 				var dx: float = posmod(x * 31 + y * 17 + fleck * 19, 21) - 10
 				var dy: float = posmod(x * 7 + y * 29 + fleck * 11, 9) - 4
 				var center := origin + Vector2(dx, 16 + dy)
-				var tint := shade.lightened(0.09) if fleck % 2 == 0 else shade.darkened(0.035)
+				var tint := shade.lightened(0.18) if fleck % 2 == 0 else shade.darkened(0.11)
 				_add_quad(vertices, colors, indices, PackedVector2Array([center + Vector2(-1.2, 0), center + Vector2(0, -0.6), center + Vector2(1.2, 0), center + Vector2(0, 0.6)]), tint)
-			if posmod(x * 53 + y * 97, 7) == 0:
-				var center := origin + Vector2(0, 16)
+			var patch := posmod(x * 53 + y * 97 + x * y * 7, 31)
+			if patch < 8:
+				var center := origin + Vector2(patch * 3 - 10, 16 + patch % 4)
 				_add_blade(vertices, colors, indices, center + Vector2(-3, 1), center + Vector2(-4, -2))
 				_add_blade(vertices, colors, indices, center + Vector2(1, 1), center + Vector2(2, -3))
+				if patch < 3:
+					var petal := Color("ffe8a0") if patch == 2 else Color("fff9df")
+					for p in [center + Vector2(2, -3), center + Vector2(-4, -2)]:
+						_add_quad(vertices, colors, indices, PackedVector2Array([p + Vector2(-1.6, 0), p + Vector2(0, -1.2), p + Vector2(1.6, 0), p + Vector2(0, 1.2)]), petal)
 
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -86,4 +101,4 @@ func _add_quad(vertices: PackedVector3Array, colors: PackedColorArray, indices: 
 
 func _add_blade(vertices: PackedVector3Array, colors: PackedColorArray, indices: PackedInt32Array, a: Vector2, b: Vector2) -> void:
 	var normal := (b - a).orthogonal().normalized() * 0.5
-	_add_quad(vertices, colors, indices, PackedVector2Array([a - normal, b - normal, b + normal, a + normal]), Color(0.47, 0.62, 0.24))
+	_add_quad(vertices, colors, indices, PackedVector2Array([a - normal, b - normal, b + normal, a + normal]), Color("69933f"))

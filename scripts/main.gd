@@ -7,6 +7,14 @@ const BuildingInstance = preload("res://resources/runtime/building_instance.gd")
 const BuildingDefinition = preload("res://resources/definitions/building_definition.gd")
 const TransientMessageScene = preload("res://scenes/ui/transient_message.tscn")
 
+const Palette := preload("res://scripts/ui/town_style.gd")
+const Activity := preload("res://scripts/ui/town_activity.gd")
+
+var town_board: Panel
+var progression_ui: Node
+var _skin: Theme
+var _toolbar: HBoxContainer
+
 # --- State ---
 var _placement_mode_active: bool = false
 var _building_to_place_def: BuildingDefinition = null
@@ -64,6 +72,9 @@ func _ready() -> void:
 		get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 		get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	_initialize_save()
+	_skin = Palette.make_theme()
+	for control in $UILayer.get_children(): _style_control(control)
+	$UILayer.child_entered_tree.connect(_style_control)
 	print("[Main] Scene ready. GameManager state = %s" % GameManager.State.keys()[GameManager.current_state])
 	TutorialManager.set_tutorial_popup(tutorial_popup)
 	
@@ -81,18 +92,71 @@ func _ready() -> void:
 	world_container.add_child(_decor_layer)
 	_restore_walkers()
 	_add_town_controls()
-	var progression_ui = load("res://scripts/ui/progression_panel.gd").new()
+	progression_ui = load("res://scripts/ui/progression_panel.gd").new()
 	progression_ui.name = "ProgressionPanel"
 	progression_ui.game = self
 	add_child(progression_ui)
+	town_board = load("res://scripts/ui/town_board.gd").new()
+	town_board.name = "TownBoard"
+	town_board.game = self
+	$UILayer.add_child(town_board)
+	for control in [build_menu, building_popup, _town_panels, _layout_bar, _brush_bar]:
+		control.visibility_changed.connect(_drawer_changed.bind(control))
+	_arrange_actions()
+	get_viewport().size_changed.connect(_desktop_layout)
+	_desktop_layout()
 	mobile_ui = load("res://scripts/ui/mobile_layout.gd").new()
 	mobile_ui.game = self
 	add_child(mobile_ui)
+	call_deferred("_first_view")
 	if OS.has_feature("web"):
 		print("[BrowserStorage] Persistent user filesystem initialized: %s" % not SaveManager.browser_storage_blocked())
 		if SaveManager.browser_storage_blocked():
 			_save_blocked = true
 			call_deferred("_show_browser_storage_failure")
+
+func _style_control(node: Node) -> void:
+	if node is Control: node.theme = _skin
+
+func _drawer_changed(control: Control) -> void:
+	if control.visible:
+		town_board.hide()
+		if is_instance_valid(progression_ui.roadmap): progression_ui.roadmap.hide()
+
+func _arrange_actions() -> void:
+	_toolbar = $UILayer/TownActions
+	_toolbar.add_theme_constant_override("separation", 5)
+	var order := ["Collect", "Market", "Landscape", "Levels", "Expand", "Center town", "Grid: Off", "Save", "Load", "New town…"]
+	for caption in order:
+		for button in _toolbar.get_children():
+			if button.text == caption: _toolbar.move_child(button, order.find(caption))
+	for button in _toolbar.get_children():
+		button.custom_minimum_size.y = 35
+		if button.text in ["Collect", "Market", "Landscape", "Levels", "Center town", "Save"]:
+			Palette.decorate(button, button.text, "SeaButton" if button.text == "Collect" else "")
+	Palette.decorate($UILayer/ToggleBuildMenuButton, "Build", "SunButton")
+	$UILayer/ToggleBuildMenuButton.custom_minimum_size = Vector2(108, 44)
+	_layout_bar.get_child(3).theme_type_variation = "SunButton"
+	_feedback.add_theme_font_size_override("font_size", 14)
+	_feedback.add_theme_stylebox_override("normal", Palette.button_style(Color("163738ef"), Color("639381"), false))
+	_feedback.z_index = 5
+	_feedback.position.y = 89
+
+func _desktop_layout() -> void:
+	if touch_mode: return
+	var size := get_viewport().get_visible_rect().size
+	var build: Button = $UILayer/ToggleBuildMenuButton
+	build.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	build.position = Vector2(size.x * 0.5 + 4, size.y - 56)
+	build.size = Vector2(116, 44)
+	town_board.launch.position = Vector2(size.x * 0.5 - 120, size.y - 56)
+	town_board.launch.size = Vector2(116, 44)
+	_feedback.size.x = minf(710, size.x - 32)
+	_feedback.clip_text = true
+
+func _first_view() -> void:
+	# Frame the saved settlement, including a new town on a small phone.
+	_center_town()
 
 func _show_browser_storage_failure() -> void:
 	var warning := AcceptDialog.new()
@@ -152,8 +216,13 @@ func _add_town_controls() -> void:
 	EventBus.building_demolish_requested.connect(_demolish)
 	EventBus.town_changed.connect(_refresh_world)
 	var close_menu := Button.new()
-	close_menu.text = "Close catalog"
-	close_menu.position = Vector2(12, 12)
+	close_menu.text = "Close"
+	close_menu.custom_minimum_size = Vector2(80, 44)
+	close_menu.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	close_menu.offset_left = -90
+	close_menu.offset_right = -10
+	close_menu.offset_top = 5
+	close_menu.offset_bottom = 49
 	close_menu.pressed.connect(build_menu.hide)
 	build_menu.add_child(close_menu)
 	# Developer clock is hidden in normal play. F3 toggles it.
@@ -182,13 +251,14 @@ func _center_town() -> void:
 	if count > 0:
 		center /= count
 	var viewport_size := get_viewport().get_visible_rect().size
-	world_container.position = Vector2(viewport_size.x * 0.5, (viewport_size.y + 140.0) * 0.5) - center
+	var y := viewport_size.y * 0.5 + (25.0 if touch_mode else 54.0)
+	world_container.position = Vector2(viewport_size.x * 0.5, y) - center
 
 func _pan_camera(offset: Vector2) -> void:
 	world_container.position += offset
 	# Keep the viewing center inside the diamond, rather than allowing a lost map.
 	var view_size := get_viewport().get_visible_rect().size
-	var screen_center := Vector2(view_size.x * 0.5, (view_size.y + 140.0) * 0.5)
+	var screen_center := Vector2(view_size.x * 0.5, view_size.y * 0.5 + (25.0 if touch_mode else 54.0))
 	var local: Vector2 = world_container.to_local(screen_center)
 	var cell := Vector2((local.x / 32.0 + local.y / 16.0) * 0.5, (local.y / 16.0 - local.x / 32.0) * 0.5)
 	var cells: float = SaveManager.current_save.player_state.active_land_size
@@ -243,17 +313,26 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.keycode in [KEY_W, KEY_A, KEY_S, KEY_D, KEY_UP, KEY_LEFT, KEY_DOWN, KEY_RIGHT]:
 		if not event.pressed:
 			_camera_keys.erase(event.keycode)
-		elif not build_menu.visible and not building_popup.visible:
+		elif not build_menu.visible and not building_popup.visible and not town_board.visible:
 			_camera_keys[event.keycode] = true
 			get_viewport().set_input_as_handled()
 	if event is InputEventKey and event.pressed and event.keycode == KEY_HOME:
 		_center_town()
 		get_viewport().set_input_as_handled()
 
+func drawer_open() -> bool:
+	return town_board.visible or build_menu.visible or building_popup.visible or _town_panels.visible or (is_instance_valid(progression_ui.roadmap) and progression_ui.roadmap.visible)
+
 func _process(delta: float) -> void:
-	if is_instance_valid(_town_panels):
-		tutorial_popup.visible = not build_menu.visible and not _town_panels.visible and (not touch_mode or mobile_ui.goals_open)
-	if build_menu.visible or building_popup.visible or (is_instance_valid(_town_panels) and _town_panels.visible):
+	var drawer := drawer_open()
+	var free_map := not drawer and not _layout_bar.visible and not _brush_bar.visible
+	progression_ui.show_pending_reward(free_map)
+	var celebrating: bool = is_instance_valid(progression_ui.notice) and progression_ui.notice.visible
+	town_board.launch.visible = free_map
+	$UILayer/ToggleBuildMenuButton.visible = free_map
+	tutorial_popup.visible = free_map and not celebrating and (not touch_mode or mobile_ui.goals_open)
+	if not touch_mode: _feedback.visible = not drawer and not celebrating
+	if drawer:
 		_camera_keys.clear()
 		return
 	var direction := Vector2(
@@ -262,17 +341,40 @@ func _process(delta: float) -> void:
 	if direction != Vector2.ZERO:
 		_pan_camera(-direction.normalized() * 480.0 * delta)
 
-func _collect_resources() -> void:
-	var collected := 0.0
-	for home in SaveManager.current_save.town_layouts.Vanilla.starting_objects: collected += HistoricalGameplay.collect_tax(home)
-	for instance in SaveManager.current_save.town_layouts["Vanilla"].starting_objects:
-		for resource_id in instance.stored_resources.keys():
-			var moved := InventoryManager.add(resource_id, instance.stored_resources[resource_id])
-			instance.stored_resources[resource_id] -= moved
-			collected += moved
-			EventBus.building_storage_changed.emit(instance.instance_id, resource_id, instance.stored_resources[resource_id])
-	EconomyManager._restore_assignments()
-	EventBus.town_notice.emit("Collected %.1f resources. Haulers also deliver automatically." % collected)
+func _collect_resources(only: BuildingInstance = null) -> String:
+	var sites: Array = SaveManager.current_save.town_layouts.Vanilla.starting_objects
+	if only:
+		if not sites.has(only): return ""
+		sites = [only]
+	var totals := {}
+	var tax := 0.0
+	var tax_xp := 0.0
+	var waiting := false
+	for site in sites:
+		if site.tax_gold > 0:
+			tax_xp += site.tax_xp
+			tax += HistoricalGameplay.collect_tax(site)
+	for site in sites:
+		for id in site.stored_resources.keys():
+			var amount: float = site.stored_resources[id]
+			if amount <= 0: continue
+			var moved := InventoryManager.add(id, amount)
+			waiting = waiting or moved < amount
+			if moved <= 0: continue
+			site.stored_resources[id] -= moved
+			EconomyManager.resume_after_pickup(site)
+			totals[id] = totals.get(id, 0.0) + moved
+			EventBus.building_storage_changed.emit(site.instance_id, id, site.stored_resources[id])
+	var items := PackedStringArray()
+	if tax > 0:
+		items.append("+%s Gold in tax" % Activity.quantity(tax))
+		if tax_xp > 0: items.append("+%s XP" % Activity.quantity(tax_xp))
+	for id in totals:
+		items.append("+%s %s" % [Activity.quantity(totals[id]), Activity.resource_name(id)])
+	if waiting: items.append("Storage full · Sell at Market")
+	var receipt := "   ·   ".join(items) if not items.is_empty() else "Nothing ready to collect yet."
+	EventBus.town_notice.emit(receipt)
+	return receipt
 
 func _save_town() -> void:
 	var msg = TransientMessageScene.instantiate()
@@ -297,12 +399,23 @@ func _sync_walkers() -> void:
 	var shown: Dictionary = {}
 	for child in world_container.get_children():
 		if child is VillagerWalker and not child.is_queued_for_deletion():
-			shown[child.villager_id] = true
+			shown[child.villager_id] = child
+	var groups := {}
 	for citizen in SaveManager.current_save.villagers:
 		if not shown.has(citizen.villager_id):
 			var walker := VillagerWalker.new()
 			walker.configure(citizen.villager_id, citizen.villager_name, citizen.role, Vector2.ZERO, Vector2.ZERO)
 			world_container.add_child(walker)
+			shown[citizen.villager_id] = walker
+		var destination: String = citizen.assigned_building_instance_id
+		if destination.is_empty(): destination = citizen.home_instance_id
+		if not groups.has(destination): groups[destination] = []
+		groups[destination].append(shown[citizen.villager_id])
+	# Separate the artwork of people sharing an entrance, keeping simulation cells intact.
+	for group in groups.values():
+		for i in range(group.size()):
+			var columns := mini(3, group.size() - (i / 3) * 3)
+			group[i].standing_offset = Vector2((i % 3 - (columns - 1) / 2.0) * 16, (i / 3) * 9)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if (event is InputEventMouseButton or event is InputEventMouseMotion) and event.device == InputEvent.DEVICE_ID_EMULATION:
@@ -322,6 +435,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			building_popup.hide()
 			build_menu.hide()
 			_town_panels.hide()
+			town_board.hide()
+			var levels = get_node("ProgressionPanel")
+			if is_instance_valid(levels.roadmap): levels.roadmap.hide()
 			get_viewport().set_input_as_handled()
 			return
 		if event.keycode == KEY_R and not _placement_mode_active and building_popup.visible:
@@ -932,6 +1048,16 @@ func zoom_camera(previous_center: Vector2, center: Vector2, factor: float) -> vo
 	world_container.position += center - world_container.to_global(beneath)
 
 func map_tap(point: Vector2, from_touch: bool) -> void:
+	if town_board.visible:
+		town_board.hide()
+		return
+	if not _brush_bar.visible and not _placement_mode_active:
+		for node in world_container.get_children():
+			if node.has_method("badge_hit") and not node.is_queued_for_deletion() and node.badge_hit(point):
+				var site: BuildingInstance = node.building_instance
+				if Activity.report(site).get("action") == "Collect": _collect_resources(site)
+				else: _on_building_instance_selected(site)
+				return
 	if not _brush_kind.is_empty() and from_touch:
 		_append_brush(TownGridGeometry.world_to_cell(world_container.to_local(point)))
 	elif _placement_mode_active:
